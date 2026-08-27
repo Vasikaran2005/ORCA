@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ORCA AI — Marine Intelligence Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root{
+  --bg:#020810;--bg1:#040f1e;--bg2:#071528;--bg3:#0a1c38;
+  --c:#00ffdd;--c2:#00ccb4;--cg:rgba(0,255,221,.1);--cg2:rgba(0,255,221,.05);
+  --blue:#0088ff;--blueg:rgba(0,136,255,.1);
+  --grn:#00ff88;--grng:rgba(0,255,136,.1);
+  --amb:#ffaa00;--ambg:rgba(255,170,0,.1);
+  --red:#ff3355;--redg:rgba(255,51,85,.1);
+  --purp:#aa55ff;--purpg:rgba(170,85,255,.1);
+  --txt:#c8e8f5;--ts:#5a8aaa;--tm:#2a4a6a;
+  --bdr:rgba(0,255,221,.12);--bdr2:rgba(0,255,221,.25);
+  --sh:0 8px 40px rgba(0,0,0,.7);
+  --r:8px;--r2:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:'Space Grotesk',sans-serif;
+  background:var(--bg);color:var(--txt);
+  background-image:
+    radial-gradient(ellipse 120% 80% at 50% -20%,rgba(0,80,180,.2) 0%,transparent 60%),
+    radial-gradient(ellipse 60% 50% at 100% 100%,rgba(0,255,221,.05) 0%,transparent 50%);
+}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--c2);border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);
+}
+
+#grid-bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,255,221,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,255,221,.03) 1px,transparent 1px);
+  background-size:60px 60px;
+}
+#particles{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.pt{position:absolute;border-radius:50%;animation:ptFloat linear infinite;opacity:0}
+@keyframes ptFloat{0%{opacity:0;transform:translateY(100vh)}10%{opacity:.5}90%{opacity:.2}100%{opacity:0;transform:translateY(-5vh)}}
+
+#wave-bg{position:fixed;bottom:0;left:0;right:0;height:120px;z-index:0;pointer-events:none;overflow:hidden}
+.wave{position:absolute;bottom:0;left:-100%;width:300%;height:100%;opacity:.06;animation:waveMove 8s linear infinite}
+.wave svg{width:100%;height:100%}
+.wave:nth-child(2){animation-delay:-4s;opacity:.04;animation-duration:12s}
+@keyframes waveMove{0%{transform:translateX(0)}100%{transform:translateX(33%)}}
+
+#app{display:flex;height:100vh;width:100vw;position:relative;z-index:1}
+
+#sidebar{
+  width:64px;min-width:64px;background:rgba(2,8,16,.96);
+  border-right:1px solid var(--bdr);
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 0 16px;z-index:100;
+  box-shadow:4px 0 30px rgba(0,0,0,.5);
+}
+.sb-logo{
+  width:40px;height:40px;border-radius:10px;margin-bottom:18px;
+  background:linear-gradient(135deg,var(--c),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Orbitron',monospace;font-size:14px;font-weight:900;color:#000;
+  box-shadow:0 0 20px rgba(0,255,221,.4),0 0 50px rgba(0,255,221,.15);
+  animation:logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 20px rgba(0,255,221,.4),0 0 50px rgba(0,255,221,.15)}
+50%{box-shadow:0 0 30px rgba(0,255,221,.6),0 0 80px rgba(0,255,221,.25)}}
+.sb-btn{
+  width:46px;height:46px;border-radius:var(--r);margin:2px 0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--tm);font-size:18px;cursor:pointer;border:1px solid transparent;
+  background:none;transition:all .2s;position:relative;
+}
+.sb-btn:hover{color:var(--c);background:var(--cg2);border-color:var(--bdr);transform:translateX(2px)}
+.sb-btn.on{color:var(--c);background:var(--cg);border-color:var(--c);
+  box-shadow:0 0 16px var(--cg),3px 0 16px rgba(0,255,221,.2)}
+.sb-lbl{font-size:7px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.sb-tip{
+  position:absolute;left:54px;background:rgba(2,8,16,.98);border:1px solid var(--c);
+  color:var(--c);font-size:10px;font-weight:600;padding:4px 10px;border-radius:6px;
+  white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;z-index:999;
+}
+.sb-btn:hover .sb-tip{opacity:1}
+.sb-div{width:32px;height:1px;background:var(--bdr);margin:6px 0}
+.sb-status{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+.orb{width:8px;height:8px;border-radius:50%;background:var(--grn);
+  box-shadow:0 0 10px var(--grn);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.6}}
+
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+#hdr{
+  height:52px;min-height:52px;background:rgba(2,8,16,.92);
+  border-bottom:1px solid var(--bdr);backdrop-filter:blur(20px);
+  display:flex;align-items:center;padding:0 18px;gap:12px;z-index:50;
+  box-shadow:0 2px 30px rgba(0,0,0,.5);
+}
+.hdr-logo{
+  font-family:'Orbitron',monospace;font-size:15px;font-weight:900;letter-spacing:2px;
+  background:linear-gradient(90deg,var(--c),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  flex-shrink:0;
+}
+.hdr-sub{font-size:8px;color:var(--ts);letter-spacing:1.5px;text-transform:uppercase;margin-top:1px}
+.hdr-sep{width:1px;height:24px;background:var(--bdr);flex-shrink:0}
+.hdr-tabs{display:flex;gap:2px;flex:1;overflow:hidden}
+.h-tab{
+  padding:6px 14px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.3px;
+  border:1px solid transparent;color:var(--ts);background:none;cursor:pointer;
+  white-space:nowrap;transition:all .2s;flex-shrink:0;
+}
+.h-tab:hover{color:var(--txt);background:rgba(255,255,255,.03);border-color:var(--bdr)}
+.h-tab.on{background:var(--cg);color:var(--c);border-color:var(--c);
+  box-shadow:0 0 16px var(--cg)}
+.hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
+#clk{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ts)}
+.conn-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;
+  border:1px solid var(--bdr);background:rgba(2,8,16,.8);font-size:10px;font-weight:600}
+.conn-dot{width:6px;height:6px;border-radius:50%;transition:all .3s}
+.conn-dot.on{background:var(--grn);box-shadow:0 0 8px var(--grn);animation:pulse 2s infinite}
+.conn-dot.off{background:var(--amb)}
+#rfBtn, #keyModalBtn{padding:5px 11px;border-radius:var(--r);font-size:10px;font-weight:700;
+  background:var(--cg2);border:1px solid var(--bdr);color:var(--c);cursor:pointer;
+  transition:all .2s;letter-spacing:.5px;font-family:'Orbitron',monospace}
+#rfBtn:hover, #keyModalBtn:hover{background:var(--cg);border-color:var(--c)}
+
+.pane{display:none;flex:1;overflow-y:auto;padding:16px;gap:14px;flex-direction:column}
+.pane.on{display:flex}
+
+.gcard{
+  background:rgba(4,15,30,.85);border:1px solid var(--bdr);border-radius:var(--r2);
+  backdrop-filter:blur(16px);box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.04);
+  overflow:hidden;transition:all .3s;
+}
+.gcard:hover{border-color:var(--bdr2);
+  box-shadow:var(--sh),0 0 40px rgba(0,255,221,.06),inset 0 1px 0 rgba(255,255,255,.06)}
+.gh{
+  display:flex;align-items:center;gap:8px;padding:11px 16px;
+  border-bottom:1px solid rgba(0,255,221,.06);font-size:12px;font-weight:700;
+  background:linear-gradient(180deg,rgba(0,255,221,.04) 0%,transparent 100%);
+  font-family:'Orbitron',monospace;letter-spacing:.5px;color:var(--c);
+}
+.gh-ico{font-size:14px}
+.gh-action{margin-left:auto;font-size:9px;font-weight:700;color:var(--ts);
+  background:none;border:none;cursor:pointer;padding:3px 8px;border-radius:5px;
+  transition:all .2s;letter-spacing:.5px;text-transform:uppercase}
+.gh-action:hover{color:var(--c);background:var(--cg2)}
+.gb{padding:14px 16px}
+
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.g31{display:grid;grid-template-columns:3fr 1fr;gap:14px}
+
+.stat-card{
+  background:rgba(4,15,30,.9);border:1px solid var(--bdr);border-radius:var(--r2);
+  padding:14px 16px;display:flex;align-items:center;gap:12px;
+  position:relative;overflow:hidden;cursor:default;transition:all .3s;
+  box-shadow:var(--sh);
+}
+.stat-card::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.02) 0%,transparent 60%);pointer-events:none}
+.stat-card:hover{transform:translateY(-3px);border-color:var(--bdr2)}
+.stat-ico{font-size:26px}
+.stat-val{font-size:26px;font-weight:700;font-family:'Orbitron',monospace;line-height:1}
+.stat-lbl{font-size:9px;color:var(--ts);margin-top:3px;text-transform:uppercase;letter-spacing:.8px}
+.stat-glow{position:absolute;right:-15px;bottom:-15px;width:70px;height:70px;border-radius:50%;opacity:.15;filter:blur(12px)}
+
+.agent-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.agent-pill{
+  background:rgba(4,15,30,.9);border:1px solid var(--bdr);border-radius:var(--r2);
+  padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;
+  cursor:pointer;transition:all .3s;position:relative;overflow:hidden;
+}
+.agent-pill::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:0;transition:opacity .3s}
+.agent-pill:hover{border-color:var(--c);transform:translateY(-4px);
+  box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 20px var(--cg)}
+.agent-pill:hover::before{opacity:1}
+.agent-pill.active{border-color:var(--c);background:var(--cg);
+  box-shadow:0 0 20px var(--cg),0 0 40px rgba(0,255,221,.08)}
+.ap-ico{font-size:22px}
+.ap-name{font-size:8px;font-weight:700;color:var(--ts);text-align:center;
+  text-transform:uppercase;letter-spacing:.3px;line-height:1.3}
+.ap-bar{width:100%;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+.ap-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--c),var(--blue));
+  transition:width 1.5s ease}
+.ap-pct{font-size:9px;font-family:'JetBrains Mono',monospace;color:var(--c)}
+.ap-live{width:5px;height:5px;border-radius:50%;background:var(--grn);
+  box-shadow:0 0 6px var(--grn);animation:pulse 2s infinite;position:absolute;top:6px;right:6px}
+
+.metric-tile{
+  background:rgba(0,255,221,.04);border:1px solid var(--bdr);border-radius:var(--r);
+  padding:10px 12px;transition:all .2s;
+}
+.metric-tile:hover{background:rgba(0,255,221,.07);border-color:var(--bdr2);transform:scale(1.02)}
+.mt-l{font-size:8px;color:var(--tm);text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+.mt-v{font-size:20px;font-weight:700;font-family:'Orbitron',monospace;line-height:1.1}
+.mt-s{font-size:9px;margin-top:2px;display:flex;align-items:center;gap:2px}
+.up{color:var(--grn)}.dn{color:var(--red)}.nu{color:var(--amb)}
+
+.feed{display:flex;flex-direction:column;overflow-y:auto;max-height:300px}
+.feed-item{display:flex;align-items:flex-start;gap:7px;padding:8px 14px;
+  border-bottom:1px solid rgba(255,255,255,.02);animation:fdIn .3s ease}
+.feed-item:hover{background:rgba(0,255,221,.02)}
+@keyframes fdIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.fd-ico{font-size:13px;flex-shrink:0;margin-top:1px}
+.fd-body{flex:1;min-width:0}
+.fd-agent{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:1px}
+.fd-msg{font-size:10px;color:var(--ts);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fd-time{font-size:8px;color:var(--tm);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+
+.alert-bar{display:flex;align-items:flex-start;gap:10px;padding:10px 13px;
+  border-radius:var(--r);border-left:3px solid;font-size:11px;animation:fdIn .4s ease}
+.alert-bar.warn{background:rgba(255,170,0,.07);border-left-color:var(--amb);color:var(--amb)}
+.alert-bar.danger{background:rgba(255,51,85,.07);border-left-color:var(--red);color:var(--red)}
+.alert-bar.info{background:rgba(0,255,221,.07);border-left-color:var(--c);color:var(--c)}
+.ab-ico{font-size:15px;flex-shrink:0}
+.ab-title{font-weight:700;font-size:11px}
+.ab-sub{font-size:10px;opacity:.8;margin-top:2px;color:var(--ts)}
+
+.prog-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.02);font-size:10px}
+.pr-lbl{width:160px;flex-shrink:0;display:flex;align-items:center;gap:6px;color:var(--ts)}
+.pr-bar{flex:1;height:5px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden}
+.pr-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c),var(--blue));transition:width 1.5s ease}
+.pr-val{width:36px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--c)}
+
+.chart-wrap{position:relative;min-height:200px}
+
+.live-badge{
+  padding:2px 8px;border-radius:20px;font-size:8px;font-weight:700;
+  background:var(--grng);color:var(--grn);border:1px solid rgba(0,255,136,.25);
+  display:flex;align-items:center;gap:4px;animation:liveBadge 2s infinite;
+  font-family:'Orbitron',monospace;letter-spacing:.5px;
+}
+.live-badge::before{content:'';width:5px;height:5px;border-radius:50%;
+  background:var(--grn);box-shadow:0 0 6px var(--grn);animation:pulse 1.5s infinite}
+@keyframes liveBadge{0%,100%{box-shadow:0 0 8px rgba(0,255,136,.2)}50%{box-shadow:0 0 16px rgba(0,255,136,.4)}}
+
+.adc{
+  background:rgba(4,15,30,.9);border:1px solid var(--bdr);border-radius:var(--r2);
+  overflow:hidden;transition:all .3s;box-shadow:var(--sh);
+}
+.adc:hover{border-color:var(--bdr2);transform:translateY(-4px);
+  box-shadow:var(--sh),0 20px 50px rgba(0,0,0,.4),0 0 30px rgba(0,255,221,.06)}
+.adc-top{padding:14px 16px;display:flex;align-items:flex-start;gap:10px;
+  background:linear-gradient(135deg,rgba(0,255,221,.05) 0%,transparent 70%);
+  border-bottom:1px solid rgba(0,255,221,.06)}
+.adc-ico{font-size:30px}
+.adc-info h3{font-size:12px;font-weight:700;font-family:'Orbitron',monospace;letter-spacing:.5px}
+.adc-key{font-size:9px;color:var(--tm);font-family:'JetBrains Mono',monospace;margin-top:2px}
+.adc-body{padding:12px 16px}
+.adc-desc{font-size:11px;color:var(--ts);line-height:1.6;margin-bottom:10px}
+.btn-qa{width:100%;padding:8px;border-radius:var(--r);font-size:10px;font-weight:700;
+  background:var(--cg);border:1px solid rgba(0,255,221,.2);color:var(--c);cursor:pointer;
+  transition:all .2s;text-transform:uppercase;letter-spacing:.8px;font-family:'Orbitron',monospace}
+.btn-qa:hover{background:var(--c);color:#000;box-shadow:0 0 20px var(--cg)}
+
+#pane-chat{flex-direction:row!important;padding:0!important;gap:0!important;
+  height:calc(100vh - 52px)!important;overflow:hidden!important}
+.chat-left{flex:1;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--bdr)}
+.chat-right{width:270px;display:flex;flex-direction:column;overflow:hidden;background:rgba(2,8,16,.7)}
+
+.ctop{display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-bottom:1px solid var(--bdr);background:rgba(2,8,16,.9);flex-shrink:0;
+  backdrop-filter:blur(20px)}
+.cav{
+  width:38px;height:38px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--c),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Orbitron',monospace;font-size:12px;font-weight:900;color:#000;
+  box-shadow:0 0 16px rgba(0,255,221,.4);animation:logoPulse 3s ease-in-out infinite;
+}
+.ctop h3{font-size:13px;font-weight:700;font-family:'Orbitron',monospace;letter-spacing:.3px}
+.ctop p{font-size:9px;color:var(--tm);margin-top:1px}
+.mode-btns{display:flex;gap:4px;margin-left:auto}
+.mdb{padding:4px 11px;border-radius:20px;font-size:9px;font-weight:700;cursor:pointer;
+  border:1px solid var(--bdr);background:none;color:var(--ts);transition:all .2s;
+  text-transform:uppercase;letter-spacing:.5px;font-family:'Orbitron',monospace}
+.mdb.on{background:var(--cg);border-color:var(--c);color:var(--c)}
+.mdb:hover{border-color:var(--c);color:var(--c)}
+
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:9px;animation:bubIn .3s ease}
+.msg.usr{flex-direction:row-reverse}
+@keyframes bubIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.mav{width:30px;height:30px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--c),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:900;color:#000;box-shadow:0 0 12px rgba(0,255,221,.3);
+  font-family:'Orbitron',monospace}
+.msg.usr .mav{background:linear-gradient(135deg,var(--purp),var(--blue));color:#fff}
+.mbody{display:flex;flex-direction:column;gap:3px;max-width:75%}
+.msg.usr .mbody{align-items:flex-end}
+.mname{font-size:9px;font-weight:700;color:var(--c);font-family:'Orbitron',monospace;letter-spacing:.3px}
+.mnote{color:var(--tm);font-weight:400;margin-left:6px;font-family:'Space Grotesk',sans-serif}
+.mbub{
+  background:rgba(4,15,30,.95);border:1px solid var(--bdr);border-radius:12px;
+  padding:10px 14px;font-size:12px;line-height:1.65;
+  box-shadow:0 4px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.03);
+}
+.mbub:hover{border-color:var(--bdr2)}
+.msg.usr .mbub{background:rgba(0,255,221,.07);border-color:rgba(0,255,221,.2)}
+.mtime{font-size:8px;color:var(--tm);font-family:'JetBrains Mono',monospace}
+.atags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.atag{font-size:8px;padding:2px 7px;border-radius:20px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.07);color:var(--ts)}
+
+.fisher-box{
+  background:linear-gradient(135deg,rgba(0,255,221,.1),rgba(0,136,255,.07));
+  border:2px solid var(--c);border-radius:var(--r);padding:12px;margin-bottom:9px;
+}
+.fb-label{font-size:8px;font-weight:700;color:var(--c);text-transform:uppercase;
+  letter-spacing:1.5px;margin-bottom:6px;font-family:'Orbitron',monospace}
+.fb-text{font-size:14px;font-weight:600;color:var(--txt);line-height:1.6}
+
+.md h1,.md h2,.md h3{font-size:12px;font-weight:700;color:var(--c);margin:8px 0 4px;
+  font-family:'Orbitron',monospace;letter-spacing:.3px}
+.md p{margin:4px 0;font-size:12px}
+.md ul,.md ol{margin:4px 0 4px 16px}
+.md li{margin:2px 0;font-size:12px}
+.md strong{color:var(--txt);font-weight:700}
+.md code{background:rgba(0,255,221,.08);padding:1px 5px;border-radius:4px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--c)}
+
+.typing-row{display:none;align-items:center;gap:10px;padding:8px 16px;
+  font-size:10px;color:var(--tm);border-top:1px solid rgba(255,255,255,.03);flex-shrink:0}
+.typing-row.on{display:flex}
+.tdots span{width:5px;height:5px;border-radius:50%;background:var(--c);
+  display:inline-block;animation:td 1.2s ease-in-out infinite;margin:0 1px}
+.tdots span:nth-child(2){animation-delay:.2s}
+.tdots span:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,80%,100%{transform:scale(.4);opacity:.3}40%{transform:scale(1);opacity:1}}
+
+.cinput-zone{padding:10px 14px;border-top:1px solid var(--bdr);background:rgba(2,8,16,.8);flex-shrink:0}
+.csugs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.sug{padding:5px 11px;border-radius:20px;font-size:10px;font-weight:500;border:1px solid var(--bdr);
+  background:rgba(0,255,221,.03);color:var(--ts);cursor:pointer;transition:all .2s}
+.sug:hover{border-color:var(--c);color:var(--c);background:var(--cg);transform:translateY(-1px)}
+.crow{display:flex;gap:8px}
+#minput{
+  flex:1;background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:10px;
+  color:var(--txt);font-size:12px;padding:10px 14px;resize:none;outline:none;
+  min-height:44px;max-height:120px;transition:all .2s;font-family:'Space Grotesk',sans-serif;
+}
+#minput:focus{border-color:var(--c);box-shadow:0 0 16px rgba(0,255,221,.1)}
+#minput::placeholder{color:var(--tm)}
+#sendbtn{
+  width:44px;height:44px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--c),var(--blue));
+  color:#000;font-size:17px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border:none;transition:all .2s;box-shadow:0 0 16px rgba(0,255,221,.2);
+}
+#sendbtn:hover{box-shadow:0 0 24px rgba(0,255,221,.4),0 4px 16px rgba(0,0,0,.3);transform:scale(1.07)}
+#sendbtn:disabled{opacity:.25;cursor:not-allowed;transform:none}
+
+.cr-sec{flex:1;overflow-y:auto;padding:12px 10px;border-bottom:1px solid var(--bdr)}
+.cr-sec:last-child{border-bottom:none}
+.cr-title{font-size:8px;font-weight:700;color:var(--tm);text-transform:uppercase;
+  letter-spacing:1.2px;margin-bottom:8px;font-family:'Orbitron',monospace}
+.cr-ai{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:var(--r);
+  background:rgba(0,255,221,.03);border:1px solid rgba(0,255,221,.06);margin-bottom:4px;transition:all .2s}
+.cr-ai:hover{background:var(--cg);border-color:var(--bdr2);transform:translateX(2px)}
+.cr-ico{font-size:15px}
+.cr-nm{font-size:10px;font-weight:600;color:var(--ts)}
+.cr-st{font-size:8px;color:var(--tm);font-family:'JetBrains Mono',monospace}
+.cr-dot{width:5px;height:5px;border-radius:50%;background:var(--grn);
+  box-shadow:0 0 6px var(--grn);margin-left:auto;animation:pulse 2s infinite}
+
+#mapCanvas{display:block;width:100%}
+.map-legend{display:flex;flex-wrap:wrap;gap:9px;padding:8px 14px;border-top:1px solid var(--bdr)}
+.leg{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--ts)}
+.legdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+.zli{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.02);font-size:10px;transition:background .2s}
+.zli:hover{background:rgba(0,255,221,.02)}
+.zli-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.zli-name{flex:1;color:var(--ts)}
+.zli-type{font-size:8px;font-weight:700;padding:2px 7px;border-radius:20px;
+  text-transform:uppercase;letter-spacing:.5px;font-family:'Orbitron',monospace}
+
+#toasts{position:fixed;bottom:18px;right:18px;z-index:9999;display:flex;flex-direction:column;gap:7px}
+.toast{display:flex;align-items:center;gap:8px;padding:10px 14px;min-width:220px;
+  border-radius:10px;background:rgba(4,15,30,.97);border:1px solid var(--bdr);
+  font-size:11px;transform:translateX(140%);transition:transform .3s ease;
+  box-shadow:var(--sh);backdrop-filter:blur(20px)}
+.toast.show{transform:translateX(0)}
+.toast.success{border-color:var(--grn)}
+.toast.warn{border-color:var(--amb)}
+.toast.error{border-color:var(--red)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(10px);z-index:10000;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--c);border-radius:var(--r2);padding:24px;width:90%;max-width:440px;box-shadow:0 0 50px rgba(0,255,221,.2)}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-family:'Orbitron',monospace;font-size:14px;color:var(--c)}
+.modal-inp{width:100%;padding:10px 12px;background:rgba(255,255,255,.05);border:1px solid var(--bdr);border-radius:var(--r);color:var(--txt);font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;margin-bottom:14px}
+.modal-inp:focus{border-color:var(--c)}
+.modal-btn{padding:10px 18px;background:linear-gradient(135deg,var(--c),var(--blue));border:none;border-radius:var(--r);color:#000;font-weight:700;cursor:pointer;font-family:'Orbitron',monospace;font-size:11px}
+</style>
+</head>
+<body>
+<div id="grid-bg"></div>
+<div id="particles"></div>
+<div id="wave-bg">
+<div class="wave"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,60 C200,100 400,20 600,60 C800,100 1000,20 1200,60 L1200,120 L0,120 Z" fill="rgba(0,255,221,1)"/></svg></div>
+<div class="wave"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,40 C150,80 350,10 600,50 C850,90 1050,15 1200,45 L1200,120 L0,120 Z" fill="rgba(0,136,255,1)"/></svg></div>
+</div>
+
+<div id="app">
+<nav id="sidebar">
+  <div class="sb-logo">ORC</div>
+  <button class="sb-btn on" data-tab="overview"><span>⬡</span><span class="sb-lbl">Home</span><span class="sb-tip">Overview</span></button>
+  <button class="sb-btn" data-tab="agents"><span>🤖</span><span class="sb-lbl">Agents</span><span class="sb-tip">All 7 Agents</span></button>
+  <button class="sb-btn" data-tab="chat"><span>◎</span><span class="sb-lbl">Chat</span><span class="sb-tip">Ask ORCA</span></button>
+  <button class="sb-btn" data-tab="live"><span>◈</span><span class="sb-lbl">Live</span><span class="sb-tip">Live Status</span></button>
+  <button class="sb-btn" data-tab="graphs"><span>▦</span><span class="sb-lbl">Data</span><span class="sb-tip">Analytics</span></button>
+  <button class="sb-btn" data-tab="map"><span>◉</span><span class="sb-lbl">Map</span><span class="sb-tip">Ocean Map</span></button>
+  <div class="sb-div"></div>
+  <div class="sb-status"><div class="orb" title="System Live"></div></div>
+</nav>
+<div id="main">
+<header id="hdr">
+  <div><div class="hdr-logo">ORCA AI</div><div class="hdr-sub">Ocean Research &amp; Collaborative Agent Network</div></div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-tabs" id="hdrTabs">
+    <button class="h-tab on" data-tab="overview">⬡ Overview</button>
+    <button class="h-tab" data-tab="agents">🤖 Agents</button>
+    <button class="h-tab" data-tab="chat">◎ Intelligence Chat</button>
+    <button class="h-tab" data-tab="live">◈ Live Status</button>
+    <button class="h-tab" data-tab="graphs">▦ Analytics</button>
+    <button class="h-tab" data-tab="map">◉ Ocean Map</button>
+  </div>
+  <div class="hdr-right">
+    <button id="keyModalBtn" title="Set Gemini API Key">🔑 API KEY</button>
+    <div id="clk">--:--:--</div>
+    <div class="conn-pill"><div class="conn-dot on" id="cdot"></div><span id="ctxt">Live Backend</span></div>
+    <button id="rfBtn" title="Refresh">REFRESH</button>
+  </div>
+</header>
+
+<!-- OVERVIEW PANE -->
+<div class="pane on" id="pane-overview">
+  <div id="alertRow" style="display:flex;flex-direction:column;gap:8px">
+    <div class="alert-bar warn"><span class="ab-ico">⚠</span><div><div class="ab-title">CYCLONE WATCH — BAY OF BENGAL</div><div class="ab-sub">Tropical system 320nm SE of Chennai. Cat-1 equivalent developing. Monitor over next 48h.</div></div></div>
+    <div class="alert-bar info"><span class="ab-ico">◈</span><div><div class="ab-title">SST ANOMALY: +1.4°C — CORAL BLEACHING WATCH ACTIVE</div><div class="ab-sub">Lakshadweep: 6.2 Degree Heating Weeks (threshold: 4). Intervention window 8-12 days.</div></div></div>
+  </div>
+  <div class="g4">
+    <div class="stat-card"><span class="stat-ico">🤖</span><div><div class="stat-val" style="color:var(--c)" id="st-ag">7</div><div class="stat-lbl">Active Agents</div></div><div class="stat-glow" style="background:var(--c)"></div></div>
+    <div class="stat-card"><span class="stat-ico">✦</span><div><div class="stat-val" style="color:var(--grn)" id="st-dn">128</div><div class="stat-lbl">Tasks Completed</div></div><div class="stat-glow" style="background:var(--grn)"></div></div>
+    <div class="stat-card"><span class="stat-ico">⚙</span><div><div class="stat-val" style="color:var(--blue)" id="st-pr">7</div><div class="stat-lbl">In Progress</div></div><div class="stat-glow" style="background:var(--blue)"></div></div>
+    <div class="stat-card"><span class="stat-ico">◎</span><div><div class="stat-val" style="color:var(--amb)" id="st-ri">4.2</div><div class="stat-lbl">Risk Index</div></div><div class="stat-glow" style="background:var(--amb)"></div></div>
+  </div>
+  <div class="gcard">
+    <div class="gh"><span class="gh-ico">🤖</span> AGENT NETWORK — 7 UNIFIED SPECIALISTS
+      <div class="live-badge" style="margin-left:auto">LIVE</div>
+    </div>
+    <div class="gb"><div class="agent-grid" id="agentNet"></div></div>
+  </div>
+  <div class="g3">
+    <div class="gcard">
+      <div class="gh"><span class="gh-ico">◈</span> OCEAN METRICS — REAL TIME</div>
+      <div class="gb"><div class="g2" style="gap:8px">
+        <div class="metric-tile"><div class="mt-l">Sea Surface Temp</div><div class="mt-v" style="color:var(--blue)" id="m-sst">28.4°C</div><div class="mt-s up">▲ +1.2°C anomaly</div></div>
+        <div class="metric-tile"><div class="mt-l">Wave Height</div><div class="mt-v" style="color:var(--c)" id="m-wave">2.1m</div><div class="mt-s nu">→ Moderate</div></div>
+        <div class="metric-tile"><div class="mt-l">Wind Speed</div><div class="mt-v" style="color:var(--amb)" id="m-wind">18 kn</div><div class="mt-s nu">NNE Direction</div></div>
+        <div class="metric-tile"><div class="mt-l">Visibility</div><div class="mt-v" style="color:var(--grn)" id="m-vis">12 km</div><div class="mt-s up">▲ Clear</div></div>
+        <div class="metric-tile"><div class="mt-l">Risk Index</div><div class="mt-v" style="color:var(--amb)" id="m-risk">4.2/10</div><div class="mt-s nu">→ Moderate</div></div>
+        <div class="metric-tile"><div class="mt-l">Biodiversity</div><div class="mt-v" style="color:var(--grn)" id="m-bio">7.4/10</div><div class="mt-s up">▲ HIGH</div></div>
+      </div></div>
+    </div>
+    <div class="gcard">
+      <div class="gh"><span class="gh-ico">◌</span> SST 24H TREND</div>
+      <div class="gb chart-wrap" style="height:200px"><canvas id="miniChart"></canvas></div>
+    </div>
+    <div class="gcard">
+      <div class="gh"><span class="gh-ico">◈</span> LIVE AGENT ACTIVITY
+        <button class="gh-action" data-tab="live">All →</button>
+      </div>
+      <div class="feed" id="dashFeed"></div>
+    </div>
+  </div>
+  <div class="gcard">
+    <div class="gh"><span class="gh-ico">◎</span> QUICK INTELLIGENCE QUERIES — ALL 7 AGENTS RESPOND</div>
+    <div class="gb" style="display:flex;flex-wrap:wrap;gap:7px">
+      <button class="sug" data-query="Is it safe to fish today near Chennai coast?">🎣 Safe to fish today?</button>
+      <button class="sug" data-query="Are there storms forming in Bay of Bengal?">⛈ Storm alerts?</button>
+      <button class="sug" data-query="What is the current sea surface temperature and ocean conditions?">🌡 Ocean conditions</button>
+      <button class="sug" data-query="Plan optimal route from Chennai to Andaman Islands">🧭 Route to Andaman</button>
+      <button class="sug" data-query="What marine species are active in the Bay of Bengal right now?">🐋 Active species</button>
+      <button class="sug" data-query="Are there any restricted or protected marine zones near Tamil Nadu coast?">🚫 Restricted zones</button>
+      <button class="sug" data-query="Give me a full marine safety briefing for today">📋 Safety briefing</button>
+      <button class="sug" data-query="What are coral reef conditions near Lakshadweep?">🪸 Coral status</button>
+    </div>
+  </div>
+</div>
+
+<!-- AGENTS PANE -->
+<div class="pane" id="pane-agents">
+  <div class="gcard">
+    <div class="gh"><span class="gh-ico">🤖</span> ALL 7 MARINE INTELLIGENCE AGENTS — UNIFIED NETWORK
+      <div class="live-badge" style="margin-left:auto">7 AGENTS LIVE</div>
+    </div>
+    <div class="gb"><div id="agentsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px"></div></div>
+  </div>
+  <div class="gcard">
+    <div class="gh"><span class="gh-ico">⚡</span> REAL-TIME PROCESSING LOAD</div>
+    <div class="gb" id="agProgList"></div>
+  </div>
+</div>
+
+<!-- CHAT PANE -->
+<div class="pane" id="pane-chat">
+  <div class="chat-left">
+    <div class="ctop">
+      <div class="cav">O</div>
+      <div><h3>ORCA INTELLIGENCE</h3><p>All 7 specialist agents collaborate on every answer</p></div>
+      <div class="mode-btns">
+        <button class="mdb on" id="btnR" data-mode="research">RESEARCH</button>
+        <button class="mdb" id="btnF" data-mode="fisher">FISHER</button>
+      </div>
+      <button id="clearBtn" style="margin-left:8px;padding:5px 10px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--bdr);color:var(--ts);font-size:9px;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:.8px">Clear</button>
+    </div>
+    <div class="msgs" id="chatMsgs">
+      <div class="msg">
+        <div class="mav">O</div>
+        <div class="mbody">
+          <div class="mname">ORCA AI <span class="mnote">All 7 agents active</span></div>
+          <div class="mbub">
+            <p>Welcome to <strong>ORCA Marine Intelligence Command</strong>. I coordinate <strong>7 specialist models</strong> into a single unified intelligence stream:</p>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin:9px 0">
+              <span class="atag">🌤️ Weather Agent</span><span class="atag">🗺️ Geofencing Agent</span><span class="atag">⚠️ Risk &amp; Safety Agent</span><span class="atag">🧭 Route Planner Agent</span><span class="atag">🌡️ Sea Temp Agent</span><span class="atag">🐋 Biodiversity Agent</span><span class="atag">🧠 Orchestrator Agent</span>
+            </div>
+            <p>Switch between <strong>RESEARCH</strong> mode for deep analysis and <strong>FISHER</strong> mode for direct actionable safety and catch advice.</p>
+          </div>
+          <div class="mtime" id="wtime"></div>
+        </div>
+      </div>
+    </div>
+    <div class="typing-row" id="typingRow">
+      <div class="tdots"><span></span><span></span><span></span></div>
+      <span id="typingLbl">All 7 agents analyzing your query...</span>
+    </div>
+    <div class="cinput-zone">
+      <div class="csugs" id="csugs"></div>
+      <div class="crow">
+        <textarea id="minput" rows="1" placeholder="Ask ORCA about fishing safety, routes, storm alerts, marine life, sea temp..."></textarea>
+        <button id="sendbtn">➤</button>
+      </div>
+    </div>
+  </div>
+  <div class="chat-right">
+    <div class="cr-sec" style="flex:0 0 auto">
+      <div class="cr-title">7 Active Agents</div>
+      <div id="crList"></div>
+    </div>
+    <div class="cr-sec" style="flex:1">
+      <div class="cr-title">Last Contributions</div>
+      <div id="crContrib" style="font-size:10px;color:var(--tm)">Send a message to view each agent's individual findings.</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE PANE -->
+<div class="pane" id="pane-live">
+  <div class="g2">
+    <div class="gcard">
+      <div class="gh"><span class="gh-ico">⚡</span> ACTIVE ALERTS &amp; WARNINGS</div>
+      <div class="gb" style="display:flex;flex-direction:column;gap:8px" id="liveAlerts">
+        <div class="alert-bar danger"><span class="ab-ico">🌀</span><div><div class="ab-title">CYCLONE WATCH — BAY OF BENGAL</div><div class="ab-sub">Tropical system 320nm SE of Chennai. Cat-1 equivalent. Landfall probability 28%.</div></div></div>
+        <div class="alert-bar warn"><span class="ab-ico">🌡️</span><div><div class="ab-title">SST ANOMALY — CORAL BLEACHING WATCH</div><div class="ab-sub">Lakshadweep: 6.2 DHW critical. Gulf of Mannar: 3.8 DHW warning. Intervention: 8-12 days.</div></div></div>
+        <div class="alert-bar info"><span class="ab-ico">🐋</span><div><div class="ab-title">CETACEAN MIGRATION ROUTE ACTIVE</div><div class="ab-sub">3 blue whale pods tracked in Arabian Sea. Vessel speed restriction recommended.</div></div></div>
+        <div class="alert-bar warn"><span class="ab-ico">🎣</span><div><div class="ab-title">FISHING ADVISORY — GULF OF MANNAR</div><div class="ab-sub">Tuna biomass -12% from last quarter. Sustainable yield models advise reduced activity.</div></div></div>
+      </div>
+    </div>
+    <div class="gcard">
+      <div class="gh"><span class="gh-ico">◈</span> LIVE AGENT STREAM
+        <button class="gh-action" id="clrActBtn">Clear</button>
+      </div>
+      <div class="feed" id="liveFeed" style="max-height:340px"></div>
+    </div>
+  </div>
+  <div class="gcard">
+    <div class="gh"><span class="gh-ico">⚡</span> ALL 7 AGENTS — PROCESSING STATUS</div>
+    <div class="gb" id="liveProgList"></div>
+  </div>
+</div>
+
+<!-- GRAPHS PANE -->
+<div class="pane" id="pane-graphs">
+  <div class="g2">
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> SEA SURFACE TEMPERATURE — 7-DAY FORECAST</div><div class="gb chart-wrap" style="height:240px"><canvas id="sstChart"></canvas></div></div>
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> WAVE HEIGHT &amp; WIND SPEED — 24H</div><div class="gb chart-wrap" style="height:240px"><canvas id="waveChart"></canvas></div></div>
+  </div>
+  <div class="g2">
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> ENVIRONMENTAL RISK RADAR</div><div class="gb chart-wrap" style="height:250px"><canvas id="riskChart"></canvas></div></div>
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> MARINE BIODIVERSITY INDEX</div><div class="gb chart-wrap" style="height:250px"><canvas id="bioChart"></canvas></div></div>
+  </div>
+  <div class="g2">
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> AGENT CONTRIBUTION DISTRIBUTION</div><div class="gb chart-wrap" style="height:250px"><canvas id="agPie"></canvas></div></div>
+    <div class="gcard"><div class="gh"><span class="gh-ico">◌</span> REGIONAL TEMPERATURE COMPARISON</div><div class="gb chart-wrap" style="height:250px"><canvas id="regChart"></canvas></div></div>
+  </div>
+</div>
+
+<!-- MAP PANE -->
+<div class="pane" id="pane-map">
+  <div class="g31">
+    <div class="gcard" style="overflow:hidden">
+      <div class="gh"><span class="gh-ico">◉</span> INDIAN OCEAN INTELLIGENCE MAP
+        <div class="live-badge" style="margin-left:auto">ANIMATED LIVE</div>
+      </div>
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-legend">
+        <div class="leg"><div class="legdot" style="background:var(--c)"></div>Safe Route</div>
+        <div class="leg"><div class="legdot" style="background:var(--amb)"></div>Caution</div>
+        <div class="leg"><div class="legdot" style="background:var(--red)"></div>MPA/Restricted</div>
+        <div class="leg"><div class="legdot" style="background:var(--blue)"></div>Storm Cell</div>
+        <div class="leg"><div class="legdot" style="background:var(--grn)"></div>Biodiversity</div>
+        <div class="leg"><div class="legdot" style="background:var(--purp)"></div>Vessel</div>
+      </div>
+    </div>
+    <div class="gcard" style="overflow-y:auto">
+      <div class="gh"><span class="gh-ico">◉</span> ACTIVE ZONES</div>
+      <div id="zoneList"></div>
+    </div>
+  </div>
+</div>
+
+</div></div>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay" id="keyModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <span>🔑 SET GEMINI API KEY</span>
+      <span style="cursor:pointer" onclick="closeKeyModal()">✕</span>
+    </div>
+    <p style="font-size:11px;color:var(--ts);line-height:1.6;margin-bottom:12px">
+      Enter your Google Gemini API Key to connect all 7 models to live Gemini 2.0 Flash generation.
+      Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--c);text-decoration:underline">aistudio.google.com</a>.
+    </p>
+    <input type="password" class="modal-inp" id="apiKeyInput" placeholder="AIzaSy..."/>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="closeKeyModal()" style="padding:8px 14px;background:none;border:1px solid var(--bdr);color:var(--ts);border-radius:var(--r);cursor:pointer;font-size:11px">Cancel</button>
+      <button class="modal-btn" onclick="saveApiKey()">SAVE &amp; CONNECT</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* ORCA AI — Marine Intelligence Network Frontend */
+'use strict';
+
+const API_BASE = window.location.protocol.startsWith('http') ? window.location.origin : 'http://127.0.0.1:5000';
+
+const AG = {
+  weather:       {name:'Weather Agent',      emoji:'🌤️',col:'var(--blue)',  desc:'Real-time storm tracking, cyclone monitoring, wave & wind forecasting, monsoon analysis, atmospheric pressure systems.'},
+  geofencing:    {name:'Geofencing Agent',   emoji:'🗺️',col:'var(--c)',     desc:'Marine Protected Area boundaries, AIS vessel tracking, exclusion zone enforcement, 14 active MPA zones monitored.'},
+  risk_safety:   {name:'Risk & Safety Agent',emoji:'⚠️',col:'var(--red)',   desc:'Environmental risk scoring, pollution monitoring, 12 ocean buoy network, vessel collision risk, hazard detection.'},
+  route_planner: {name:'Route Planner Agent',emoji:'🧭',col:'var(--amb)',   desc:'Fuel-optimal route computation, waypoint planning, ETA calculation, weather avoidance routing, traffic density analysis.'},
+  sea_temp:      {name:'Sea Temp Agent',     emoji:'🌡️',col:'var(--blue)',  desc:'SST prediction using satellite data, thermal anomaly detection, warm-core eddies, coral bleaching Degree Heating Weeks.'},
+  biodiversity:  {name:'Biodiversity Agent', emoji:'🐋',col:'var(--grn)',   desc:'847 species tracked across 6 reef systems, cetacean migration routes, coral health index, ecosystem biodiversity scoring.'},
+  orchestrator:  {name:'Orchestrator Agent', emoji:'🧠',col:'var(--purp)',  desc:'Routes every query to all 6 specialist agents simultaneously, collects responses, synthesizes unified intelligence reports.'},
+};
+
+let socket = null;
+let chatMode = 'research';
+let agProg = {};
+let actLog = [];
+let chartsOK = false;
+let mapAF = null;
+let mapTick = 0;
+
+Object.keys(AG).forEach(k => agProg[k] = 88 + Math.floor(Math.random() * 10));
+
+document.addEventListener('DOMContentLoaded', () => {
+  spawnParticles();
+  startClock();
+  bindAllNav();
+  buildAgentNet();
+  buildAgentsPage();
+  buildCrList();
+  buildChatSugs();
+  buildZoneList();
+  document.getElementById('wtime').textContent = nowTime();
+  refreshAllProg();
+  connectServer();
+  setTimeout(initMiniChart, 400);
+});
+
+function spawnParticles() {
+  const bg = document.getElementById('particles');
+  if(!bg) return;
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'pt';
+    const s = 2 + Math.random() * 4;
+    const cols = ['var(--c)','var(--blue)','var(--purp)','var(--grn)'];
+    const col = cols[Math.floor(Math.random() * cols.length)];
+    p.style.cssText = `left:${Math.random()*100}%;width:${s}px;height:${s}px;background:${col};animation-delay:${Math.random()*15}s;animation-duration:${12+Math.random()*16}s`;
+    bg.appendChild(p);
+  }
+}
+
+function startClock() {
+  const tick = () => {
+    document.getElementById('clk').textContent = new Date().toLocaleString('en-IN', {
+      timeZone:'Asia/Kolkata',hour12:false,day:'2-digit',month:'short',
+      hour:'2-digit',minute:'2-digit',second:'2-digit'
+    }) + ' IST';
+  };
+  tick(); setInterval(tick, 1000);
+}
+
+function bindAllNav() {
+  document.addEventListener('click', e => {
+    const tabEl = e.target.closest('[data-tab]');
+    if (tabEl) goTab(tabEl.dataset.tab);
+
+    const qEl = e.target.closest('[data-query]');
+    if (qEl) quickAsk(qEl.dataset.query);
+  });
+
+  document.getElementById('rfBtn').addEventListener('click', () => {
+    connectServer(); toast('Syncing with ORCA server...', 'info');
+  });
+
+  document.getElementById('clrActBtn').addEventListener('click', () => {
+    actLog = [];
+    ['dashFeed','liveFeed'].forEach(id => { const el = $id(id); if (el) el.innerHTML = ''; });
+  });
+
+  document.getElementById('btnR').addEventListener('click', () => setMode('research'));
+  document.getElementById('btnF').addEventListener('click', () => setMode('fisher'));
+  document.getElementById('clearBtn').addEventListener('click', clearChat);
+  document.getElementById('sendbtn').addEventListener('click', sendMsg);
+  
+  document.getElementById('minput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  });
+  document.getElementById('minput').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+  });
+
+  document.getElementById('keyModalBtn').addEventListener('click', openKeyModal);
+}
+
+function openKeyModal() { $id('keyModal').classList.add('show'); $id('apiKeyInput').focus(); }
+function closeKeyModal() { $id('keyModal').classList.remove('show'); }
+
+function saveApiKey() {
+  const key = $id('apiKeyInput').value.trim();
+  if(!key) { toast('Please enter an API key', 'warn'); return; }
+  
+  fetch(`${API_BASE}/api/config/key`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({api_key: key})
+  })
+  .then(r => r.json())
+  .then(data => {
+    if(data.success) {
+      toast('✅ Gemini API connected & saved!', 'success');
+      closeKeyModal();
+      connectServer();
+    } else {
+      toast('❌ Error: ' + (data.error || 'Failed to connect'), 'error');
+    }
+  })
+  .catch(err => {
+    toast('Server communication error', 'error');
+  });
+}
+
+function goTab(name) {
+  if (!name) return;
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.sb-btn, .h-tab').forEach(b => b.classList.remove('on'));
+  const pane = document.getElementById('pane-' + name);
+  if (pane) pane.classList.add('on');
+  document.querySelectorAll(`[data-tab="${name}"]`).forEach(b => b.classList.add('on'));
+  if (name === 'graphs') setTimeout(initCharts, 120);
+  if (name === 'map') setTimeout(initMap, 120);
+  if (name === 'chat') setTimeout(() => $id('minput').focus(), 150);
+}
+
+function buildAgentNet() {
+  $id('agentNet').innerHTML = Object.entries(AG).map(([k,a]) => `
+    <div class="agent-pill" id="pill-${k}" data-query="Give me the full current report from the ${a.name}">
+      <div class="ap-live"></div>
+      <div class="ap-ico">${a.emoji}</div>
+      <div class="ap-name">${a.name.replace(' Agent','')}</div>
+      <div class="ap-bar"><div class="ap-fill" id="apf-${k}" style="width:0%"></div></div>
+      <div class="ap-pct" id="app-${k}">—</div>
+    </div>`).join('');
+}
+
+function buildAgentsPage() {
+  $id('agentsGrid').innerHTML = Object.entries(AG).map(([k,a]) => `
+    <div class="adc">
+      <div class="adc-top">
+        <div class="adc-ico">${a.emoji}</div>
+        <div class="adc-info">
+          <h3>${a.name}</h3>
+          <div class="adc-key">${k}</div>
+        </div>
+        <div style="margin-left:auto" class="live-badge">ACTIVE</div>
+      </div>
+      <div class="adc-body">
+        <div class="adc-desc">${a.desc}</div>
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--tm);margin-bottom:4px">
+            <span>Processing Load</span><span style="color:var(--c);font-family:'JetBrains Mono',monospace" id="dpv-${k}">—</span>
+          </div>
+          <div style="height:4px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden">
+            <div style="height:100%;background:linear-gradient(90deg,var(--c),var(--blue));border-radius:3px;transition:width 1.5s ease;width:0%" id="dpb-${k}"></div>
+          </div>
+        </div>
+        <button class="btn-qa" data-query="Give me a full detailed report from the ${a.name}">QUERY ${a.name.toUpperCase()}</button>
+      </div>
+    </div>`).join('');
+
+  const progHtml = Object.entries(AG).map(([k,a]) => `
+    <div class="prog-row">
+      <div class="pr-lbl"><span>${a.emoji}</span>${a.name}</div>
+      <div class="pr-bar"><div class="pr-fill" id="lpb-${k}" style="width:0%;background:${a.col}"></div></div>
+      <div class="pr-val" id="lpv-${k}">—</div>
+    </div>`).join('');
+  $id('agProgList').innerHTML = progHtml;
+  $id('liveProgList').innerHTML = progHtml.replace(/id="lpb-/g,'id="lb2-').replace(/id="lpv-/g,'id="lv2-');
+}
+
+function buildCrList() {
+  $id('crList').innerHTML = Object.entries(AG).map(([k,a]) => `
+    <div class="cr-ai">
+      <span class="cr-ico">${a.emoji}</span>
+      <div><div class="cr-nm">${a.name}</div><div class="cr-st" id="crs-${k}">Active · 95%</div></div>
+      <div class="cr-dot"></div>
+    </div>`).join('');
+}
+
+function setProgress(k, pct) {
+  agProg[k] = pct;
+  const v = Math.round(pct) + '%';
+  ['apf','dpb','lpb','lb2'].forEach(p => { const e = $id(p+'-'+k); if(e) e.style.width = v; });
+  ['app','dpv','lpv','lv2'].forEach(p => { const e = $id(p+'-'+k); if(e) e.textContent = v; });
+  const cs = $id('crs-'+k); if(cs) cs.textContent = 'Active · ' + v;
+}
+function refreshAllProg() { Object.keys(AG).forEach(k => setProgress(k, agProg[k])); }
+
+function connectServer() {
+  fetch(`${API_BASE}/api/status`, { signal: AbortSignal.timeout(4000) })
+  .then(r => r.json())
+  .then(data => {
+    setOnline(true, data.gemini_connected);
+    if (data.agents) Object.entries(data.agents).forEach(([k,v]) => setProgress(k, v.progress || 90));
+    if (data.system) { setEl('st-dn', data.system.completed); setEl('st-pr', data.system.in_progress); setEl('st-ri', data.system.risk_index || '4.2'); }
+    if (data.activity && data.activity.length) data.activity.slice(0, 10).forEach(e => addActivity(e, true));
+    
+    // Connect Socket.IO
+    if (!socket && typeof io !== 'undefined') {
+      try {
+        socket = io(API_BASE, { transports:['websocket','polling'], timeout:5000 });
+        socket.on('connect', () => setOnline(true, data.gemini_connected));
+        socket.on('disconnect', () => setOnline(false, false));
+        socket.on('agent_status_update', d => Object.entries(d).forEach(([k,v]) => { if(v.progress!==undefined) setProgress(k,v.progress); }));
+        socket.on('activity_update', e => addActivity(e));
+        socket.on('chat_response', d => { hideTyping(); appendOrcaMsg(d); });
+      } catch(e) {}
+    }
+  })
+  .catch(() => {
+    setOnline(false, false);
+  });
+}
+
+function setOnline(on, hasGemini) {
+  const dot = $id('cdot'); const txt = $id('ctxt');
+  if(dot) { dot.className = 'conn-dot ' + (on ? 'on' : 'off'); }
+  if(txt) {
+    if(on && hasGemini) txt.textContent = 'Gemini 2.0 Live';
+    else if(on) txt.textContent = '7 Agents Live';
+    else txt.textContent = 'Offline';
+  }
+}
+
+function addActivity(entry, silent) {
+  actLog.unshift(entry);
+  if (actLog.length > 100) actLog.pop();
+  const ag = AG[entry.agent] || {emoji:'🤖', col:'var(--c)', name: entry.name || 'Agent'};
+  const html = `
+    <div class="feed-item">
+      <span class="fd-ico">${ag.emoji}</span>
+      <div class="fd-body">
+        <div class="fd-agent" style="color:${ag.col}">${entry.name || ag.name}</div>
+        <div class="fd-msg">${entry.message}</div>
+      </div>
+      <span class="fd-time">${entry.timestamp || nowTime()}</span>
+    </div>`;
+  ['dashFeed','liveFeed'].forEach(id => {
+    const el = $id(id); if (!el) return;
+    el.insertAdjacentHTML('afterbegin', html);
+    const items = el.querySelectorAll('.feed-item');
+    if (id === 'dashFeed' && items.length > 8) items[items.length-1].remove();
+    if (id === 'liveFeed' && items.length > 80) items[items.length-1].remove();
+  });
+}
+
+const SUGS = {
+  research: [
+    'Analyze the SST anomaly pattern across the Indian Ocean',
+    'Comprehensive storm dynamics report for Bay of Bengal',
+    'Detailed biodiversity assessment for Lakshadweep reefs',
+    'Route analysis and hazards: Chennai to Port Blair'
+  ],
+  fisher: [
+    '🎣 Is it safe to go fishing today near the coast?',
+    '🌊 How high are the waves? Are they dangerous?',
+    '🐟 Where can I find the most fish today?',
+    '⛈️ Any storms coming my way?'
+  ]
+};
+
+function buildChatSugs() {
+  const el = $id('csugs');
+  el.innerHTML = SUGS[chatMode].map(s => `<button class="sug" data-query="${s}">${s}</button>`).join('');
+}
+
+function setMode(m) {
+  chatMode = m;
+  $id('btnR').classList.toggle('on', m === 'research');
+  $id('btnF').classList.toggle('on', m === 'fisher');
+  buildChatSugs();
+}
+
+function quickAsk(txt) {
+  goTab('chat');
+  setTimeout(() => { $id('minput').value = txt; sendMsg(); }, 200);
+}
+
+function sendMsg() {
+  const inp = $id('minput');
+  const q = inp.value.trim(); if (!q) return;
+  inp.value = ''; inp.style.height = '';
+  appendUserMsg(q);
+  showTyping();
+
+  fetch(`${API_BASE}/api/orchestrator/query`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query: q, mode: chatMode})
+  })
+  .then(r => r.json())
+  .then(data => {
+    hideTyping();
+    appendOrcaMsg(data);
+  })
+  .catch(err => {
+    hideTyping();
+    toast('Server connection failed', 'error');
+  });
+}
+
+function appendUserMsg(txt) {
+  $id('chatMsgs').insertAdjacentHTML('beforeend', `
+    <div class="msg usr">
+      <div class="mav" style="font-size:9px;letter-spacing:-.5px">YOU</div>
+      <div class="mbody">
+        <div class="mbub">${esc(txt)}</div>
+        <div class="mtime">${nowTime()}</div>
+      </div>
+    </div>`);
+  scrollChat();
+}
+
+function appendOrcaMsg(data) {
+  const n = data.agents_involved || 6;
+  const isFisher = (data.mode === 'fisher' || chatMode === 'fisher');
+  let content = '';
+
+  const md = data.orchestrator_response || 'No response generated.';
+  content = `<div class="md">${typeof marked !== 'undefined' ? marked.parse(md) : esc(md)}</div>`;
+
+  const tags = data.agent_responses && data.agent_responses.length
+    ? `<div class="atags">${data.agent_responses.map(ar => `<span class="atag">${ar.emoji || '🤖'} ${ar.name}</span>`).join('')}</div>` : '';
+
+  $id('chatMsgs').insertAdjacentHTML('beforeend', `
+    <div class="msg">
+      <div class="mav">O</div>
+      <div class="mbody">
+        <div class="mname">ORCA AI <span class="mnote">${n} agents collaborated ${data.gemini_powered ? '• Gemini 2.0' : ''}</span></div>
+        <div class="mbub">${content}${tags}</div>
+        <div class="mtime">${nowTime()}</div>
+      </div>
+    </div>`);
+  scrollChat();
+  updateContribs(data.agent_responses);
+}
+
+function showTyping() {
+  $id('typingRow').classList.add('on');
+  $id('sendbtn').disabled = true;
+  scrollChat();
+}
+function hideTyping() {
+  $id('typingRow').classList.remove('on');
+  $id('sendbtn').disabled = false;
+}
+function scrollChat() {
+  const m = $id('chatMsgs');
+  setTimeout(() => m.scrollTop = m.scrollHeight, 50);
+}
+function clearChat() {
+  $id('chatMsgs').innerHTML = `<div class="msg"><div class="mav">O</div><div class="mbody"><div class="mname">ORCA AI</div><div class="mbub"><p>Chat cleared. Ask me anything about ocean safety, fishing, routes, or weather!</p></div><div class="mtime">${nowTime()}</div></div></div>`;
+}
+
+function updateContribs(responses) {
+  const el = $id('crContrib'); if (!el || !responses || !responses.length) return;
+  el.innerHTML = responses.map(r => {
+    const col = AG[r.agent] ? AG[r.agent].col : 'var(--c)';
+    return `<div style="display:flex;gap:7px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.02)">
+      <span style="font-size:15px">${r.emoji||'🤖'}</span>
+      <div>
+        <div style="font-size:10px;font-weight:700;color:${col}">${r.name}</div>
+        <div style="font-size:9px;color:var(--tm);margin-top:2px">${esc((r.response||'').substring(0,100))}...</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function initMiniChart() {
+  const ctx = $id('miniChart'); if (!ctx || ctx._done) return; ctx._done = true;
+  new Chart(ctx, {
+    type:'line',
+    data:{labels:['6h','5h','4h','3h','2h','1h','Now'],
+      datasets:[{label:'SST °C',data:[28.1,28.2,28.0,28.3,28.5,28.4,28.4],
+        borderColor:'#00ffdd',backgroundColor:'rgba(0,255,221,.08)',
+        tension:.4,fill:true,pointRadius:3,pointBackgroundColor:'#00ffdd'}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{y:{min:27.5,max:29.5,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'rgba(90,138,170,.7)',font:{size:9}}},
+              x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'rgba(90,138,170,.7)',font:{size:9}}}}}
+  });
+}
+
+function initCharts() {
+  if (chartsOK) return; chartsOK = true;
+  Chart.defaults.color = 'rgba(90,138,170,.75)';
+  Chart.defaults.borderColor = 'rgba(0,255,221,.06)';
+  Chart.defaults.font = {family:'Space Grotesk,sans-serif', size:10};
+
+  const mk = (id, cfg) => { const c=$id(id); if(c&&!c._done){new Chart(c,cfg);c._done=true;} };
+
+  mk('sstChart',{type:'line',data:{labels:['Today','D2','D3','D4','D5','D6','D7'],datasets:[
+    {label:'Bay of Bengal',data:[28.4,28.7,29.1,29.3,29.6,29.4,29.8],borderColor:'#00c8ff',backgroundColor:'rgba(0,200,255,.08)',tension:.4,fill:true,pointRadius:4},
+    {label:'Arabian Sea',  data:[27.8,27.9,28.1,28.3,28.0,27.8,28.2],borderColor:'#00ffdd',backgroundColor:'rgba(0,255,221,.06)',tension:.4,fill:true,pointRadius:4},
+    {label:'Lakshadweep',  data:[29.2,29.5,29.8,30.1,30.3,30.0,29.9],borderColor:'#ff3355',backgroundColor:'rgba(255,51,85,.06)',tension:.4,fill:true,pointRadius:4},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{padding:12,boxWidth:10}}},
+    scales:{y:{grid:{color:'rgba(255,255,255,.04)'},title:{display:true,text:'°C',color:'rgba(90,138,170,.7)'}},x:{grid:{color:'rgba(255,255,255,.04)'}}}}});
+
+  mk('waveChart',{type:'bar',data:{labels:['00:00','04:00','08:00','12:00','16:00','20:00'],datasets:[
+    {label:'Wave Ht (m)',data:[1.8,2.1,2.4,2.8,3.1,2.6],backgroundColor:'rgba(0,200,255,.5)',borderColor:'#00c8ff',borderWidth:1,yAxisID:'y'},
+    {label:'Wind (kn)',data:[12,15,18,22,25,20],type:'line',borderColor:'#ffaa00',backgroundColor:'rgba(255,170,0,.1)',tension:.4,yAxisID:'y1',pointRadius:4},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{padding:12,boxWidth:10}}},
+    scales:{y:{type:'linear',position:'left',grid:{color:'rgba(255,255,255,.04)'},title:{display:true,text:'Wave Ht (m)',color:'rgba(90,138,170,.7)'}},
+            y1:{type:'linear',position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Wind (kn)',color:'rgba(90,138,170,.7)'}},
+            x:{grid:{color:'rgba(255,255,255,.04)'}}}}});
+
+  mk('riskChart',{type:'radar',data:{labels:['Storm Risk','Pollution','Collision','Coral Stress','Rogue Wave','MPA Breach'],
+    datasets:[{label:'Risk Index',data:[4.2,3.1,5.0,6.8,2.3,1.8],backgroundColor:'rgba(255,51,85,.15)',borderColor:'#ff3355',pointBackgroundColor:'#ff3355',pointRadius:5,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{r:{min:0,max:10,grid:{color:'rgba(255,255,255,.07)'},ticks:{color:'rgba(90,138,170,.5)',stepSize:2,backdropColor:'transparent'},
+        pointLabels:{color:'rgba(200,232,245,.8)',font:{size:10}}}}}});
+
+  mk('bioChart',{type:'bar',data:{labels:['Coral','Fish','Mammals','Crustaceans','Plankton','Zooplank','Seabirds'],
+    datasets:[{label:'Biodiversity Index',data:[6.8,7.2,6.1,8.1,9.2,8.8,5.4],
+      backgroundColor:['rgba(0,255,136,.7)','rgba(0,255,221,.7)','rgba(0,200,255,.7)','rgba(170,85,255,.7)','rgba(0,255,136,.5)','rgba(0,255,221,.5)','rgba(0,200,255,.5)'],
+      borderRadius:4,borderColor:'rgba(255,255,255,.07)',borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:10,grid:{color:'rgba(255,255,255,.04)'}},x:{grid:{color:'rgba(255,255,255,.04)'}}}}});
+
+  mk('agPie',{type:'doughnut',
+    data:{labels:['Weather','Geofencing','Orchestrator','Risk/Safety','Route','Sea Temp','Biodiversity'],
+      datasets:[{data:[18,12,22,15,14,11,8],
+        backgroundColor:['rgba(0,200,255,.8)','rgba(0,255,221,.8)','rgba(170,85,255,.8)','rgba(255,51,85,.8)','rgba(255,170,0,.8)','rgba(0,200,255,.6)','rgba(0,255,136,.8)'],
+        borderColor:'rgba(2,8,16,.8)',borderWidth:2,hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
+      plugins:{legend:{position:'right',labels:{padding:12,boxWidth:9}}}}});
+
+  mk('regChart',{type:'bar',
+    data:{labels:['Gulf of Mannar','Palk Bay','BoB NW','BoB NE','Arab Sea N','Arab Sea S','Lakshadweep','Andaman'],
+      datasets:[
+        {label:'Current (°C)',data:[29.1,28.6,28.4,30.1,27.8,28.5,29.8,28.9],backgroundColor:'rgba(0,200,255,.6)',borderColor:'#00c8ff',borderRadius:4,borderWidth:1},
+        {label:'Baseline (°C)',data:[27.9,27.4,27.2,28.5,26.8,27.4,28.1,27.7],backgroundColor:'rgba(0,255,221,.3)',borderColor:'#00ffdd',borderRadius:4,borderWidth:1}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{position:'top',labels:{padding:12,boxWidth:9}}},
+      scales:{x:{grid:{color:'rgba(255,255,255,.04)'},title:{display:true,text:'°C',color:'rgba(90,138,170,.7)'}},
+              y:{grid:{color:'rgba(255,255,255,.04)'}}}}});
+}
+
+const ZONES = [
+  {l:'Gulf of Mannar MPA',x:.14,y:.68,r:46,c:'#ff3355',t:'MPA'},
+  {l:'Lakshadweep Reserve',x:.07,y:.38,r:36,c:'#ffaa00',t:'CAUTION'},
+  {l:'Andaman Biosphere', x:.82,y:.32,r:42,c:'#ff3355',t:'MPA'},
+  {l:'Palk Bay Sanctuary', x:.21,y:.58,r:28,c:'#ffaa00',t:'CAUTION'},
+  {l:'Bay of Bengal Route',x:.52,y:.44,r:53,c:'#00ffdd',t:'SAFE'},
+  {l:'Arabian Sea Route',  x:.25,y:.40,r:43,c:'#00ffdd',t:'SAFE'},
+  {l:'Storm Cell Alpha',   x:.67,y:.20,r:30,c:'#0088ff',t:'STORM'},
+  {l:'Storm Cell Beta',    x:.44,y:.13,r:20,c:'#0088ff',t:'STORM'},
+  {l:'Tuna Aggregation',   x:.58,y:.65,r:32,c:'#00ff88',t:'BIODIV'},
+  {l:'Whale Migration',    x:.33,y:.72,r:26,c:'#00ff88',t:'BIODIV'},
+  {l:'Coral Hotspot',      x:.72,y:.76,r:22,c:'#00ff88',t:'BIODIV'},
+];
+const WPS = [{l:'Chennai',x:.21,y:.52},{l:'WP-1',x:.38,y:.47},{l:'WP-2',x:.56,y:.43},{l:'Andaman',x:.80,y:.38}];
+
+function buildZoneList() {
+  $id('zoneList').innerHTML = ZONES.map(z =>
+    `<div class="zli"><div class="zli-dot" style="background:${z.c}"></div><div class="zli-name">${z.l}</div><span class="zli-type" style="background:${z.c}18;color:${z.c}">${z.t}</span></div>`
+  ).join('');
+}
+
+function initMap() {
+  const canvas = $id('mapCanvas'); if (!canvas) return;
+  if (mapAF) { cancelAnimationFrame(mapAF); mapAF = null; }
+  const W = canvas.parentElement.clientWidth - 2;
+  const H = Math.min(480, window.innerHeight - 220);
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  function frame() {
+    mapTick++;
+    const bg = ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,'#020810'); bg.addColorStop(1,'#061528');
+    ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+    
+    ctx.strokeStyle = 'rgba(0,255,221,.04)'; ctx.lineWidth = 1;
+    for (let x=0;x<W;x+=60) { ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+    for (let y=0;y<H;y+=60) { ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+    
+    // Radar sweep
+    const sweep = (mapTick * 0.01) % (Math.PI * 2);
+    const cx = W * 0.5, cy = H * 0.5;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(sweep);
+    const sg = ctx.createLinearGradient(0,0,W*.6,0);
+    sg.addColorStop(0,'rgba(0,255,221,.15)');
+    sg.addColorStop(1,'rgba(0,255,221,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.arc(0,0,W*.6,-Math.PI/8,Math.PI/8);
+    ctx.closePath();ctx.fill();
+    ctx.restore();
+    
+    ZONES.forEach(z => {
+      const px=z.x*W, py=z.y*H;
+      const pulse = 1 + .05 * Math.sin(mapTick*.03 + z.x*4);
+      const zg = ctx.createRadialGradient(px,py,0,px,py,z.r*pulse*1.5);
+      zg.addColorStop(0,z.c+'44'); zg.addColorStop(1,z.c+'00');
+      ctx.fillStyle=zg; ctx.beginPath(); ctx.arc(px,py,z.r*pulse*1.5,0,Math.PI*2); ctx.fill();
+      const al = .15 + .08*Math.sin(mapTick*.025+z.y*3);
+      ctx.strokeStyle = z.c + Math.round(al*255).toString(16).padStart(2,'0');
+      ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(px,py,z.r*pulse,0,Math.PI*2); ctx.stroke();
+      if (z.t==='STORM'||z.t==='MPA') {
+        const rp = (mapTick*1.2)%70;
+        const ra = Math.max(0,.3-.3*rp/70);
+        ctx.strokeStyle=z.c+Math.round(ra*255).toString(16).padStart(2,'0');
+        ctx.lineWidth=1; ctx.beginPath(); ctx.arc(px,py,z.r+rp,0,Math.PI*2); ctx.stroke();
+      }
+      ctx.fillStyle=z.c; ctx.font='bold 9px Space Grotesk,sans-serif'; ctx.textAlign='center';
+      ctx.fillText(z.l,px,py+z.r+14);
+    });
+
+    ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(0,255,221,.5)'; ctx.lineWidth=1.5;
+    ctx.beginPath();
+    WPS.forEach((wp,i) => { const px=wp.x*W,py=wp.y*H; i===0?ctx.moveTo(px,py):ctx.lineTo(px,py); });
+    ctx.stroke(); ctx.setLineDash([]);
+    
+    const tot=WPS.length-1;
+    const prog=((mapTick*.2)%(tot*100))/100;
+    const seg=Math.floor(prog)%tot; const t=prog-Math.floor(prog);
+    const wA=WPS[seg],wB=WPS[(seg+1)%WPS.length];
+    const sx=(wA.x+(wB.x-wA.x)*t)*W,sy=(wA.y+(wB.y-wA.y)*t)*H;
+    const vg=ctx.createRadialGradient(sx,sy,0,sx,sy,18);
+    vg.addColorStop(0,'rgba(170,85,255,.7)'); vg.addColorStop(1,'rgba(170,85,255,0)');
+    ctx.fillStyle=vg; ctx.beginPath(); ctx.arc(sx,sy,18,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#aa55ff'; ctx.beginPath(); ctx.arc(sx,sy,5,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.5; ctx.stroke();
+    
+    WPS.forEach(wp => {
+      const px=wp.x*W,py=wp.y*H;
+      ctx.fillStyle='rgba(0,255,221,.9)'; ctx.beginPath(); ctx.arc(px,py,4,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='rgba(200,232,245,.9)'; ctx.font='10px Space Grotesk,sans-serif'; ctx.textAlign='center';
+      ctx.fillText(wp.l,px,py-10);
+    });
+    mapAF = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+setInterval(() => {
+  const r = (a,b) => (a+Math.random()*(b-a)).toFixed(1);
+  setEl('m-sst', r(28.0,29.3)+'°C');
+  setEl('m-wave', r(1.6,3.2)+'m');
+  setEl('m-wind', Math.round(12+Math.random()*16)+' kn');
+}, 4500);
+
+function toast(msg, type) {
+  const w = $id('toasts');
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type||'info');
+  const icons = {success:'✅',warn:'⚠️',info:'◎',error:'❌'};
+  t.innerHTML = `<span>${icons[type]||'◎'}</span><span>${msg}</span>`;
+  w.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 4000);
+}
+
+function $id(id) { return document.getElementById(id); }
+function setEl(id, v) { const e=$id(id); if(e) e.textContent=v; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function nowTime() {
+  return new Date().toLocaleTimeString('en-IN',{hour12:false,timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+</script>
+</body>
+</html>
